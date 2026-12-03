@@ -11,8 +11,6 @@
 %       NOT time-resolved, one averaged estimate.
 %    4) Extract and plot alpha/delta band power over time from the
 %       spectrogram.
-%    5) Repeat steps 2-4 on one of your own real EEG recordings
-%       (eeganes15, from peds_cp).
 %
 %  Only Chronux functions (mtspecgramc, mtspectrumc) plus plain MATLAB
 %  are used -- no custom wrapper functions -- so every step stays
@@ -29,7 +27,7 @@ close all; clear; clc;
 %  PART 1: Synthetic data -- delta band (0-40s) + alpha band (20-60s),
 %  overlapping in the middle third, plus noise.
 %  -------------------------------------------------------------------
-Fs = 250;                  % Hz -- matches the real EEG data used below
+Fs = 250;                  % Hz -- a typical EEG sampling rate
 T  = 60;                   % total duration, seconds
 t  = (0:1/Fs:T-1/Fs)';     % time vector, column
 
@@ -122,76 +120,4 @@ title('Band power over time (synthetic): delta drops, alpha rises');
 % Note on "filtering": this extracts band power by masking frequency
 % bins in the already-computed multitaper spectrum -- it is NOT the
 % same as time-domain bandpass filtering (e.g. bandpass() + Hilbert
-% envelope), which estimates instantaneous power a different way. If
-% that's actually what you meant by "filter," say so and I'll add that
-% version too.
-
-%% =====================================================================
-%  PART 5: Same three steps, now on one of your own real EEG recordings
-%  =====================================================================
-% eeganes15_laplac250_ch36.mat, from your peds_cp propofol dataset --
-% single-channel, Laplacian-referenced, Fs = 250 Hz, continuous
-% recording spanning induction, maintenance, and emergence.
-
-dataDir  = '/Users/gallo/Documents/peds_cp/data/processed/spectrogram';
-dataFile = fullfile(dataDir, 'eeganes15_laplac250_ch36.mat');
-
-loaded  = load(dataFile, 'eegdata');
-x_real  = loaded.eegdata(:);
-Fs_real = 250;
-
-% Full recording is ~2.7 hours -- take the first 20 minutes so this runs
-% quickly. Change or remove this line to analyze the whole trace. (The
-% same .mat file also has DRUG/eonofftimes fields if you want to grab a
-% specific anesthesia stage -- e.g. maintenance, where propofol tends to
-% produce a strong frontal alpha peak -- instead of just the first chunk.)
-segmentMinutes = 20;
-x_real = x_real(1 : min(numel(x_real), segmentMinutes*60*Fs_real));
-
-t_real = (0:numel(x_real)-1)' / Fs_real;
-figure('Color', 'w');
-plot(t_real/60, x_real, 'k');
-xlabel('Time (min)'); ylabel('Amplitude');
-title('Real EEG trace (eeganes15, first 20 min)');
-
-% --- Spectrogram ---
-params_real = params;                % reuse Fs/fpass/tapers from Part 2
-movingwin_real = [10 2];             % 10s window / 2s step -- matches what
-                                      % scr_readEEG_propofolstudy.m already
-                                      % uses for this same dataset
-
-[S_real, t_real_spec, f_real] = mtspecgramc(x_real, movingwin_real, params_real);
-S_real_dB = 10*log10(S_real);
-
-figure('Color', 'w');
-imagesc(t_real_spec/60, f_real, S_real_dB'); axis xy;
-colormap('jet'); c = colorbar; ylabel(c, 'Power (dB)');
-xlabel('Time (min)'); ylabel('Frequency (Hz)');
-title('Multitaper spectrogram (real EEG, eeganes15)');
-
-% --- Whole-segment PSD ---
-[S_real_psd, f_real_psd] = mtspectrumc(x_real, params_real);
-
-figure('Color', 'w');
-plot(f_real_psd, 10*log10(S_real_psd), 'k', 'LineWidth', 1.5);
-xlabel('Frequency (Hz)'); ylabel('Power (dB)');
-title('Multitaper PSD (real EEG, whole 20-min segment)');
-
-% --- Alpha/delta band power over time ---
-deltaMask_real = f_real >= deltaBand(1) & f_real <= deltaBand(2);
-alphaMask_real = f_real >= alphaBand(1) & f_real <= alphaBand(2);
-
-nT_real = numel(t_real_spec);
-deltaPower_real_dB = nan(nT_real, 1);
-alphaPower_real_dB = nan(nT_real, 1);
-for i = 1:nT_real
-    deltaPower_real_dB(i) = 10*log10(trapz(f_real(deltaMask_real), S_real(i, deltaMask_real)));
-    alphaPower_real_dB(i) = 10*log10(trapz(f_real(alphaMask_real), S_real(i, alphaMask_real)));
-end
-
-figure('Color', 'w'); hold on;
-plot(t_real_spec/60, deltaPower_real_dB, 'b-', 'LineWidth', 2);
-plot(t_real_spec/60, alphaPower_real_dB, 'r-', 'LineWidth', 2);
-xlabel('Time (min)'); ylabel('Band power (dB)');
-legend('Delta (1-4 Hz)', 'Alpha (8-12 Hz)', 'Location', 'best');
-title('Band power over time (real EEG, eeganes15)');
+% envelope), which estimates instantaneous power a different way.

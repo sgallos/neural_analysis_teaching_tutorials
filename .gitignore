@@ -17,3 +17,10 @@ venv/
 
 # General
 *.log
+
+# Data never goes in this repo
+*.npz
+*.mat
+*.edf
+*.bdf
+*.xlsx
